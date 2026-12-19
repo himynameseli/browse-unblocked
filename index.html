@@ -15,7 +15,7 @@
     max-width: 440px; display: flex; flex-direction: column; gap: 12px;
   }
   .status {
-    font-size: 14px; color: #ddd; line-height: 1.45;
+    font-size: 14px; color: #ddd; line-height: 1.45; min-height: 20px;
   }
   .actions {
     display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;
@@ -34,9 +34,9 @@
 </head>
 <body>
   <div class="panel">
-    <div id="status" class="status">Checking about:blank window access...</div>
+    <div id="status" class="status">Ready. Click "Open in about:blank" to launch.</div>
     <div class="actions">
-      <button id="blankBtn" type="button">Try about:blank</button>
+      <button id="blankBtn" type="button">Open in about:blank</button>
       <a class="btn" href="https://tt.klauto.ch" target="_blank" rel="noopener noreferrer">Open Directly</a>
     </div>
   </div>
@@ -48,22 +48,23 @@
       const statusEl = document.getElementById("status");
       const blankBtn = document.getElementById("blankBtn");
 
-      function openBlankWithFrame() {
+      blankBtn.addEventListener("click", function () {
         let win = null;
         try {
-          win = window.open("", "_blank");
+          win = window.open("about:blank", "_blank");
         } catch (err) {
           statusEl.textContent = "window.open threw an error: " + (err && err.message ? err.message : String(err));
-          return false;
+          return;
         }
 
         if (!win || win.closed || typeof win.document === "undefined") {
-          statusEl.textContent = "window.open() was blocked by the browser, an extension, or frame sandbox rules.";
-          return false;
+          statusEl.textContent = "Popup blocked by the browser, an extension, or an enclosing frame.";
+          return;
         }
 
-        win.document.open();
-        win.document.write(`<!DOCTYPE html>
+        try {
+          win.document.open();
+          win.document.write(`<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -87,15 +88,11 @@
     referrerpolicy="no-referrer"></iframe>
 </body>
 </html>`);
-        win.document.close();
-        statusEl.textContent = "Opened blank window.";
-        return true;
-      }
-
-      blankBtn.addEventListener("click", openBlankWithFrame);
-
-      window.addEventListener("DOMContentLoaded", function () {
-        openBlankWithFrame();
+          win.document.close();
+          statusEl.textContent = "Opened about:blank window.";
+        } catch (err) {
+          statusEl.textContent = "Could not write to about:blank: " + (err && err.message ? err.message : String(err));
+        }
       });
     })();
   </script>
