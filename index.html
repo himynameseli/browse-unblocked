@@ -24,28 +24,40 @@
   <div class="wrap">
     <p id="msg">Tap to open.</p>
     <button id="openBtn" type="button">Open in about:blank</button>
-    <a href="https://tt.klauto.ch" target="_blank" rel="noopener noreferrer">Open Directly</a>
+    <a href="https://stellite.games" target="_blank" rel="noopener noreferrer">Open Directly</a>
   </div>
 
   <script>
-    const openBtn = document.getElementById("openBtn");
-    const msg = document.getElementById("msg");
+    (function () {
+      const targetUrl = "https://stellite.games";
+      const pageTitle = "New Tab";
+      const openBtn = document.getElementById("openBtn");
+      const msg = document.getElementById("msg");
 
-    openBtn.onclick = function () {
-      const win = window.open("", "_blank");
-      if (!win || !win.document) {
-        msg.textContent = "Popup blocked by browser.";
-        return;
+      function escapeAttr(str) {
+        return String(str).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
       }
-      win.document.open();
-      win.document.write(
-        '<!DOCTYPE html><title>New Tab</title>' +
-        '<style>html,body,iframe{margin:0;padding:0;width:100%;height:100%;border:0;overflow:hidden}</style>' +
-        '<iframe src="https://tt.klauto.ch" allow="fullscreen; clipboard-read; clipboard-write" referrerpolicy="no-referrer"></iframe>'
-      );
-      win.document.close();
-      msg.textContent = "Opened.";
-    };
+
+      openBtn.onclick = function () {
+        const win = window.open("", "_blank");
+        if (!win || !win.document) {
+          msg.textContent = "Popup blocked by browser.";
+          return;
+        }
+
+        const safeUrl = escapeAttr(targetUrl);
+        const safeTitle = escapeAttr(pageTitle);
+
+        win.document.open();
+        win.document.write(
+          `<!DOCTYPE html><title>${safeTitle}</title>` +
+          `<style>html,body,iframe{margin:0;padding:0;width:100%;height:100%;border:0;overflow:hidden}</style>` +
+          `<iframe src="${safeUrl}" title="${safeTitle}" allow="fullscreen; clipboard-read; clipboard-write" referrerpolicy="no-referrer"></iframe>`
+        );
+        win.document.close();
+        msg.textContent = "Opened.";
+      };
+    })();
   </script>
 </body>
 </html>
