@@ -85,26 +85,17 @@
     color: var(--text);
     border: 1px solid #3c3c3c;
   }
-  .note {
-    margin: 0;
-    font-size: 12px;
-    line-height: 1.45;
-    color: var(--muted);
-  }
 </style>
 </head>
 <body>
-  <main class="launcher" id="launcher">
+  <main class="launcher">
     <section class="card">
       <h1>New Tab</h1>
-      <p id="status" class="status">Choose an option below to open.</p>
+      <p id="status" class="status">Ready. Nothing opens on refresh.</p>
       <div class="actions">
         <button id="blankBtn" type="button">Open in about:blank</button>
         <a class="btn" href="https://tt.klauto.ch" target="_blank" rel="noopener noreferrer">Open Directly</a>
       </div>
-      <p class="note">
-        If <code>about:blank</code> is blocked on your phone or browser, use <strong>Open Directly</strong> or allow popups for this site.
-      </p>
     </section>
   </main>
 
@@ -124,10 +115,26 @@
         return String(str).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
       }
 
-      function buildFrameDocument(url, title) {
-        const safeUrl = escapeAttr(url);
-        const safeTitle = escapeAttr(title);
-        return `<!DOCTYPE html>
+      blankBtn.addEventListener("click", function () {
+        let win = null;
+        try {
+          win = window.open("", "_blank");
+        } catch (err) {
+          setStatus("Couldn't open a new window in this browser.", true);
+          return;
+        }
+
+        if (!win || win.closed || typeof win.document === "undefined") {
+          setStatus("Popup blocked. Tap 'Open Directly' or enable popups for this site.", true);
+          return;
+        }
+
+        const safeUrl = escapeAttr(targetUrl);
+        const safeTitle = escapeAttr(pageTitle);
+
+        try {
+          win.document.open();
+          win.document.write(`<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -158,26 +165,7 @@
     allow="fullscreen; clipboard-read; clipboard-write"
     referrerpolicy="no-referrer"></iframe>
 </body>
-</html>`;
-      }
-
-      blankBtn.addEventListener("click", function () {
-        let win = null;
-        try {
-          win = window.open("", "_blank");
-        } catch (err) {
-          setStatus("Couldn't open a new window in this browser.", true);
-          return;
-        }
-
-        if (!win || win.closed || typeof win.document === "undefined") {
-          setStatus("Popup blocked. Tap 'Open Directly' or enable popups for this site.", true);
-          return;
-        }
-
-        try {
-          win.document.open();
-          win.document.write(buildFrameDocument(targetUrl, pageTitle));
+</html>`);
           win.document.close();
           setStatus("Opened in a new tab.", false);
         } catch (err) {
