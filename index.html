@@ -9,71 +9,87 @@
   html, body {
     height: 100%; margin: 0; background: #111; color: #fff;
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-    display: flex; align-items: center; justify-content: center; text-align: center;
+    display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px;
   }
-  .fallback { display: none; flex-direction: column; gap: 12px; padding: 24px; }
-  .fallback.show { display: flex; }
+  .panel {
+    max-width: 420px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .status {
+    font-size: 14px; color: #ddd; line-height: 1.4;
+  }
+  .actions {
+    display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;
+  }
+  button, a.btn {
+    padding: 10px 16px; border-radius: 6px; font-weight: 600; font-size: 14px;
+    text-decoration: none; cursor: pointer; border: 0;
+  }
   button {
-    padding: 10px 18px; border: 0; border-radius: 6px; background: #8ab4ff;
-    color: #111; font-weight: 600; font-size: 14px; cursor: pointer;
+    background: #8ab4ff; color: #111;
+  }
+  a.btn {
+    background: #262626; color: #fff; border: 1px solid #444;
   }
 </style>
 </head>
 <body>
-  <div id="fallback" class="fallback">
-    <p>Popups are blocked in this browser.</p>
-    <button id="launchBtn" type="button">Open</button>
+  <div class="panel">
+    <div id="status" class="status">Attempting to open in about:blank...</div>
+    <div class="actions">
+      <button id="blankBtn" type="button">Open in about:blank</button>
+      <a id="directLink" class="btn" href="https://tt.klauto.ch" target="_blank" rel="noopener noreferrer">Open Directly</a>
+    </div>
   </div>
 
   <script>
     (function () {
       const targetUrl = "https://tt.klauto.ch";
-      const decoyUrl = "https://www.google.com";
       const decoyTitle = "New Tab";
-      let launched = false;
+      const statusEl = document.getElementById("status");
+      const blankBtn = document.getElementById("blankBtn");
 
-      function autoLaunch() {
-        if (launched) return true;
-
+      function launchBlank() {
         const win = window.open("about:blank", "_blank");
         if (!win || win.closed || typeof win.document === "undefined") {
+          statusEl.textContent = "Automatic popup was blocked. Click 'Open in about:blank' or 'Open Directly'.";
           return false;
         }
 
-        launched = true;
-        const doc = win.document;
-        doc.title = decoyTitle;
-        doc.body.style.margin = "0";
-        doc.body.style.height = "100vh";
-        doc.body.style.overflow = "hidden";
-
-        const iframe = doc.createElement("iframe");
-        iframe.src = targetUrl;
-        iframe.style.width = "100%";
-        iframe.style.height = "100%";
-        iframe.style.border = "0";
-        iframe.style.display = "block";
-        iframe.allow = "fullscreen; clipboard-read; clipboard-write";
-        iframe.referrerPolicy = "no-referrer";
-
-        doc.body.appendChild(iframe);
-        window.location.replace(decoyUrl);
+        win.document.open();
+        win.document.write(`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${decoyTitle}</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #111;
+  }
+  iframe {
+    display: block; width: 100%; height: 100%; border: 0; background: #fff;
+  }
+</style>
+</head>
+<body>
+  <iframe
+    src="${targetUrl}"
+    title="${decoyTitle}"
+    allow="fullscreen; clipboard-read; clipboard-write"
+    referrerpolicy="no-referrer"></iframe>
+</body>
+</html>`);
+        win.document.close();
+        statusEl.textContent = "Opened about:blank window. If the frame is blank, the target site blocks iframes or failed to load.";
         return true;
       }
 
-      document.getElementById("launchBtn").addEventListener("click", function () {
-        if (autoLaunch()) {
-          document.getElementById("fallback").classList.remove("show");
-        }
-      });
+      blankBtn.addEventListener("click", launchBlank);
 
-      if (!autoLaunch()) {
-        window.addEventListener("DOMContentLoaded", function () {
-          if (!autoLaunch()) {
-            document.getElementById("fallback").classList.add("show");
-          }
-        });
-      }
+      window.addEventListener("DOMContentLoaded", function () {
+        launchBlank();
+      });
     })();
   </script>
 </body>
