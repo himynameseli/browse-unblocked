@@ -5,93 +5,183 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>New Tab</title>
 <style>
+  :root {
+    color-scheme: dark;
+    --bg: #111;
+    --panel: #191919;
+    --border: #2e2e2e;
+    --text: #f3f4f6;
+    --muted: #b0b7c3;
+    --accent: #8ab4ff;
+    --accent-fg: #111;
+    --warn: #ffb4ab;
+  }
   * { box-sizing: border-box; }
   html, body {
-    height: 100%; margin: 0; background: #111; color: #fff;
-    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-    display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px;
+    margin: 0;
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
-  .panel {
-    max-width: 440px; display: flex; flex-direction: column; gap: 12px;
+  .launcher {
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+  }
+  .card {
+    width: 100%;
+    max-width: 420px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
   }
   .status {
-    font-size: 14px; color: #ddd; line-height: 1.45; min-height: 20px;
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--muted);
+    min-height: 20px;
+  }
+  .status.error {
+    color: var(--warn);
   }
   .actions {
-    display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
   }
   button, a.btn {
-    padding: 10px 16px; border-radius: 6px; font-weight: 600; font-size: 14px;
-    text-decoration: none; cursor: pointer; border: 0;
+    width: 100%;
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    border: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
   button {
-    background: #8ab4ff; color: #111;
+    background: var(--accent);
+    color: var(--accent-fg);
   }
   a.btn {
-    background: #262626; color: #fff; border: 1px solid #444;
+    background: #242424;
+    color: var(--text);
+    border: 1px solid #3c3c3c;
+  }
+  .note {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--muted);
   }
 </style>
 </head>
 <body>
-  <div class="panel">
-    <div id="status" class="status">Ready. Click "Open in about:blank" to launch.</div>
-    <div class="actions">
-      <button id="blankBtn" type="button">Open in about:blank</button>
-      <a class="btn" href="https://tt.klauto.ch" target="_blank" rel="noopener noreferrer">Open Directly</a>
-    </div>
-  </div>
+  <main class="launcher" id="launcher">
+    <section class="card">
+      <h1>New Tab</h1>
+      <p id="status" class="status">Choose an option below to open.</p>
+      <div class="actions">
+        <button id="blankBtn" type="button">Open in about:blank</button>
+        <a class="btn" href="https://tt.klauto.ch" target="_blank" rel="noopener noreferrer">Open Directly</a>
+      </div>
+      <p class="note">
+        If <code>about:blank</code> is blocked on your phone or browser, use <strong>Open Directly</strong> or allow popups for this site.
+      </p>
+    </section>
+  </main>
 
   <script>
     (function () {
       const targetUrl = "https://tt.klauto.ch";
-      const decoyTitle = "New Tab";
-      const statusEl = document.getElementById("status");
+      const pageTitle = "New Tab";
       const blankBtn = document.getElementById("blankBtn");
+      const statusEl = document.getElementById("status");
 
-      blankBtn.addEventListener("click", function () {
-        let win = null;
-        try {
-          win = window.open("about:blank", "_blank");
-        } catch (err) {
-          statusEl.textContent = "window.open threw an error: " + (err && err.message ? err.message : String(err));
-          return;
-        }
+      function setStatus(message, isError) {
+        statusEl.textContent = message;
+        statusEl.classList.toggle("error", Boolean(isError));
+      }
 
-        if (!win || win.closed || typeof win.document === "undefined") {
-          statusEl.textContent = "Popup blocked by the browser, an extension, or an enclosing frame.";
-          return;
-        }
+      function escapeAttr(str) {
+        return String(str).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+      }
 
-        try {
-          win.document.open();
-          win.document.write(`<!DOCTYPE html>
+      function buildFrameDocument(url, title) {
+        const safeUrl = escapeAttr(url);
+        const safeTitle = escapeAttr(title);
+        return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${decoyTitle}</title>
+<title>${safeTitle}</title>
 <style>
   html, body {
-    margin: 0; padding: 0; width: 100%; height: 100%;
-    overflow: hidden; background: #111;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #111;
   }
   iframe {
-    display: block; width: 100%; height: 100%; border: 0; background: #fff;
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #fff;
   }
 </style>
 </head>
 <body>
   <iframe
-    src="${targetUrl}"
-    title="${decoyTitle}"
+    src="${safeUrl}"
+    title="${safeTitle}"
     allow="fullscreen; clipboard-read; clipboard-write"
     referrerpolicy="no-referrer"></iframe>
 </body>
-</html>`);
-          win.document.close();
-          statusEl.textContent = "Opened about:blank window.";
+</html>`;
+      }
+
+      blankBtn.addEventListener("click", function () {
+        let win = null;
+        try {
+          win = window.open("", "_blank");
         } catch (err) {
-          statusEl.textContent = "Could not write to about:blank: " + (err && err.message ? err.message : String(err));
+          setStatus("Couldn't open a new window in this browser.", true);
+          return;
+        }
+
+        if (!win || win.closed || typeof win.document === "undefined") {
+          setStatus("Popup blocked. Tap 'Open Directly' or enable popups for this site.", true);
+          return;
+        }
+
+        try {
+          win.document.open();
+          win.document.write(buildFrameDocument(targetUrl, pageTitle));
+          win.document.close();
+          setStatus("Opened in a new tab.", false);
+        } catch (err) {
+          setStatus("Could not load the embedded view. Tap 'Open Directly' instead.", true);
         }
       });
     })();
