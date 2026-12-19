@@ -5,58 +5,75 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>New Tab</title>
 <style>
+  * { box-sizing: border-box; }
   html, body {
     height: 100%; margin: 0; background: #111; color: #fff;
-    font-family: system-ui, -apple-system, sans-serif;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
     display: flex; align-items: center; justify-content: center; text-align: center;
   }
-  .wrap { display: flex; flex-direction: column; gap: 12px; padding: 24px; }
-  button, a {
-    padding: 12px 16px; border-radius: 8px; font-size: 15px; font-weight: 600;
-    text-decoration: none; border: 0;
+  .fallback { display: none; flex-direction: column; gap: 12px; padding: 24px; }
+  .fallback.show { display: flex; }
+  button {
+    padding: 10px 18px; border: 0; border-radius: 6px; background: #8ab4ff;
+    color: #111; font-weight: 600; font-size: 14px; cursor: pointer;
   }
-  button { background: #8ab4ff; color: #111; cursor: pointer; }
-  a { background: #242424; color: #fff; border: 1px solid #444; }
-  p { margin: 0; font-size: 13px; color: #bbb; }
 </style>
 </head>
 <body>
-  <div class="wrap">
-    <p id="msg">Tap to open.</p>
-    <button id="openBtn" type="button">Open in about:blank</button>
-    <a href="https://stellite.games" target="_blank" rel="noopener noreferrer">Open Directly</a>
+  <div id="fallback" class="fallback">
+    <p>Popups are blocked in this browser.</p>
+    <button id="launchBtn" type="button">Open</button>
   </div>
 
   <script>
     (function () {
-      const targetUrl = "https://stellite.games";
-      const pageTitle = "New Tab";
-      const openBtn = document.getElementById("openBtn");
-      const msg = document.getElementById("msg");
+      const targetUrl = "gimkit.com";
+      const decoyUrl = "https://www.google.com";
+      const decoyTitle = "New Tab";
+      let launched = false;
 
-      function escapeAttr(str) {
-        return String(str).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
-      }
+      function autoLaunch() {
+        if (launched) return true;
 
-      openBtn.onclick = function () {
-        const win = window.open("", "_blank");
-        if (!win || !win.document) {
-          msg.textContent = "Popup blocked by browser.";
-          return;
+        const win = window.open("about:blank", "_blank");
+        if (!win || win.closed || typeof win.document === "undefined") {
+          return false;
         }
 
-        const safeUrl = escapeAttr(targetUrl);
-        const safeTitle = escapeAttr(pageTitle);
+        launched = true;
+        const doc = win.document;
+        doc.title = decoyTitle;
+        doc.body.style.margin = "0";
+        doc.body.style.height = "100vh";
+        doc.body.style.overflow = "hidden";
 
-        win.document.open();
-        win.document.write(
-          `<!DOCTYPE html><title>${safeTitle}</title>` +
-          `<style>html,body,iframe{margin:0;padding:0;width:100%;height:100%;border:0;overflow:hidden}</style>` +
-          `<iframe src="${safeUrl}" title="${safeTitle}" allow="fullscreen; clipboard-read; clipboard-write" referrerpolicy="no-referrer"></iframe>`
-        );
-        win.document.close();
-        msg.textContent = "Opened.";
-      };
+        const iframe = doc.createElement("iframe");
+        iframe.src = targetUrl;
+        iframe.style.width = "100%";
+        iframe.style.height = "100%";
+        iframe.style.border = "0";
+        iframe.style.display = "block";
+        iframe.allow = "fullscreen; clipboard-read; clipboard-write";
+        iframe.referrerPolicy = "no-referrer";
+
+        doc.body.appendChild(iframe);
+        window.location.replace(decoyUrl);
+        return true;
+      }
+
+      document.getElementById("launchBtn").addEventListener("click", function () {
+        if (autoLaunch()) {
+          document.getElementById("fallback").classList.remove("show");
+        }
+      });
+
+      if (!autoLaunch()) {
+        window.addEventListener("DOMContentLoaded", function () {
+          if (!autoLaunch()) {
+            document.getElementById("fallback").classList.add("show");
+          }
+        });
+      }
     })();
   </script>
 </body>
