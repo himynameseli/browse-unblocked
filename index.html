@@ -10,35 +10,28 @@
     height: 100%; margin: 0; background: #111; color: #fff;
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
     display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px;
+    cursor: pointer;
   }
   .panel {
-    max-width: 420px; display: flex; flex-direction: column; gap: 12px;
+    max-width: 440px; display: flex; flex-direction: column; gap: 12px;
   }
   .status {
-    font-size: 14px; color: #ddd; line-height: 1.4;
+    font-size: 14px; color: #ddd; line-height: 1.45;
   }
-  .actions {
-    display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;
-  }
-  button, a.btn {
-    padding: 10px 16px; border-radius: 6px; font-weight: 600; font-size: 14px;
-    text-decoration: none; cursor: pointer; border: 0;
+  .detail {
+    font-size: 12px; color: #ffb4ab; line-height: 1.4; min-height: 18px;
   }
   button {
-    background: #8ab4ff; color: #111;
-  }
-  a.btn {
-    background: #262626; color: #fff; border: 1px solid #444;
+    align-self: center; padding: 10px 18px; border: 0; border-radius: 6px;
+    background: #8ab4ff; color: #111; font-weight: 600; font-size: 14px; cursor: pointer;
   }
 </style>
 </head>
 <body>
   <div class="panel">
-    <div id="status" class="status">Attempting to open in about:blank...</div>
-    <div class="actions">
-      <button id="blankBtn" type="button">Open in about:blank</button>
-      <a id="directLink" class="btn" href="https://tt.klauto.ch" target="_blank" rel="noopener noreferrer">Open Directly</a>
-    </div>
+    <div id="status" class="status">Trying to open about:blank...</div>
+    <div id="detail" class="detail"></div>
+    <button id="openBtn" type="button">Open about:blank</button>
   </div>
 
   <script>
@@ -46,17 +39,36 @@
       const targetUrl = "https://tt.klauto.ch";
       const decoyTitle = "New Tab";
       const statusEl = document.getElementById("status");
-      const blankBtn = document.getElementById("blankBtn");
+      const detailEl = document.getElementById("detail");
+      const openBtn = document.getElementById("openBtn");
+      let openedOnce = false;
 
-      function launchBlank() {
-        const win = window.open("about:blank", "_blank");
-        if (!win || win.closed || typeof win.document === "undefined") {
-          statusEl.textContent = "Automatic popup was blocked. Click 'Open in about:blank' or 'Open Directly'.";
+      function tryOpenBlank(triggerType) {
+        if (openedOnce) return true;
+        detailEl.textContent = "";
+
+        let win = null;
+        try {
+          win = window.open("about:blank", "_blank");
+        } catch (err) {
+          detailEl.textContent = "window.open threw an error: " + (err && err.message ? err.message : String(err));
           return false;
         }
 
-        win.document.open();
-        win.document.write(`<!DOCTYPE html>
+        if (!win) {
+          detailEl.textContent = "window.open returned null (" + triggerType + " blocked by browser, popup blocker, or sandbox).";
+          statusEl.textContent = "Click or tap anywhere on this page to try opening about:blank.";
+          return false;
+        }
+
+        try {
+          if (win.closed || typeof win.document === "undefined") {
+            detailEl.textContent = "Window opened without accessible document.";
+            return false;
+          }
+
+          win.document.open();
+          win.document.write(`<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -80,16 +92,32 @@
     referrerpolicy="no-referrer"></iframe>
 </body>
 </html>`);
-        win.document.close();
-        statusEl.textContent = "Opened about:blank window. If the frame is blank, the target site blocks iframes or failed to load.";
-        return true;
+          win.document.close();
+          openedOnce = true;
+          statusEl.textContent = "Opened about:blank.";
+          return true;
+        } catch (err) {
+          detailEl.textContent = "Could not write to about:blank: " + (err && err.message ? err.message : String(err));
+          return false;
+        }
       }
 
-      blankBtn.addEventListener("click", launchBlank);
-
-      window.addEventListener("DOMContentLoaded", function () {
-        launchBlank();
+      openBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        tryOpenBlank("button click");
       });
+
+      document.body.addEventListener("click", function () {
+        tryOpenBlank("page click");
+      });
+
+      if (!tryOpenBlank("auto load")) {
+        window.addEventListener("DOMContentLoaded", function () {
+          if (!openedOnce) {
+            tryOpenBlank("DOMContentLoaded");
+          }
+        });
+      }
     })();
   </script>
 </body>
